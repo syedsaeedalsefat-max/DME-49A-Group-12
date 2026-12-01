@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { APP_CONFIG } from './config';
-import { StructuralInputs, evaluateBracket } from './analytical';
+import { MaterialId, StructuralInputs, evaluateBracket } from './analytical';
 import { useAlarm } from './hooks/useAlarm';
 import { Hero } from './components/Hero';
 import { TelemetryPanel } from './components/TelemetryPanel';
@@ -11,6 +11,7 @@ const INITIAL_INPUTS: StructuralInputs = {
   loadN: APP_CONFIG.sliderBounds.load.default,
   thicknessMm: APP_CONFIG.sliderBounds.thickness.default,
   gussetEnabled: false,
+  materialId: 'a36_steel',
 };
 
 export const App: React.FC = () => {
@@ -26,6 +27,47 @@ export const App: React.FC = () => {
 
   const handleReset = () => {
     setInputs(INITIAL_INPUTS);
+  };
+
+  const handleApplyPreset = (preset: 'baseline' | 'optimal' | 'overload') => {
+    if (preset === 'baseline') {
+      setInputs(INITIAL_INPUTS);
+    } else if (preset === 'optimal') {
+      setInputs({
+        loadN: 1000,
+        thicknessMm: 12,
+        gussetEnabled: true,
+        materialId: inputs.materialId ?? 'a36_steel',
+      });
+    } else {
+      setInputs({
+        loadN: 1800,
+        thicknessMm: 10,
+        gussetEnabled: false,
+        materialId: inputs.materialId ?? 'a36_steel',
+      });
+    }
+  };
+
+  const handleExportReport = () => {
+    const payload = {
+      timestamp: new Date().toISOString(),
+      course: APP_CONFIG.course,
+      group: APP_CONFIG.group,
+      title: APP_CONFIG.title,
+      team: APP_CONFIG.team,
+      inputs,
+      results,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `DME49A-Group12-Report-${results.status}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -55,10 +97,30 @@ export const App: React.FC = () => {
               onToggleGusset={() =>
                 setInputs((prev) => ({ ...prev, gussetEnabled: !prev.gussetEnabled }))
               }
+              onChangeMaterial={(materialId: MaterialId) =>
+                setInputs((prev) => ({ ...prev, materialId }))
+              }
+              onApplyPreset={handleApplyPreset}
+              onExportReport={handleExportReport}
               onReset={handleReset}
             />
           </div>
         </main>
+
+        {/* Engineering Formula & System Status Footer */}
+        <footer className="glass-panel px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>b = 120 mm</span>
+            <span>L_eff = {results.effectiveLengthMm} mm</span>
+            <span>E = {(results.material.youngsModulusMPa / 1000).toFixed(1)} GPa</span>
+            <span>σ_y = {results.material.yieldStrengthMPa} MPa</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-500">
+            <span>σ_B = M·(t/2)/I</span>
+            <span>δ = P·L³/(3EI)</span>
+            <span>FoS = σ_y / σ_VM</span>
+          </div>
+        </footer>
       </div>
     </div>
   );

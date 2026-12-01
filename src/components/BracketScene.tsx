@@ -1,9 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, Html, Line, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Grid, Html, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { Box, Camera, Compass, Eye } from 'lucide-react';
+import { Box, Camera, Compass, Eye, Grid3x3, Tag, Triangle } from 'lucide-react';
 import { StructuralInputs, StructuralResults } from '../analytical';
 
 type CameraPreset = 'iso' | 'front' | 'top';
@@ -77,9 +77,16 @@ const CameraController: React.FC<CameraControllerProps> = ({ preset, presetTrigg
 interface AssemblyMeshProps {
   inputs: StructuralInputs;
   results: StructuralResults;
+  showLabels: boolean;
+  wireframe: boolean;
 }
 
-const AssemblyMesh: React.FC<AssemblyMeshProps> = ({ inputs, results }) => {
+const AssemblyMesh: React.FC<AssemblyMeshProps> = ({
+  inputs,
+  results,
+  showLabels,
+  wireframe,
+}) => {
   const isCritical = results.status === 'CRITICAL';
   const plateWidth = 1.2; // 120 mm
   const plateLength = 2.0; // 200 mm
@@ -202,6 +209,7 @@ const AssemblyMesh: React.FC<AssemblyMeshProps> = ({ inputs, results }) => {
       roughness={0.3}
       emissive="#EF4444"
       emissiveIntensity={0}
+      wireframe={wireframe}
     />
   );
 
@@ -310,76 +318,80 @@ const AssemblyMesh: React.FC<AssemblyMeshProps> = ({ inputs, results }) => {
       </group>
 
       {/* Pointer Lines + Sleek Glass HTML Labels */}
-      <Line
-        points={[
-          [1.55, tipY + 0.65, 0],
-          [1.95, tipY + 1.1, 0],
-        ]}
-        color="#f59e0b"
-        lineWidth={1.2}
-        transparent
-        opacity={0.75}
-      />
-      <Html position={[1.98, tipY + 1.12, 0]} center distanceFactor={6}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border border-amber-500/40 px-2.5 py-1 shadow-xl">
-          <div className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">
-            Booster Pump Load
-          </div>
-          <div className="font-mono text-[11px] font-bold text-slate-100">
-            {inputs.loadN.toLocaleString()} N ↓
-          </div>
-        </div>
-      </Html>
+      {showLabels && (
+        <>
+          <Line
+            points={[
+              [1.55, tipY + 0.65, 0],
+              [1.95, tipY + 1.1, 0],
+            ]}
+            color="#f59e0b"
+            lineWidth={1.2}
+            transparent
+            opacity={0.75}
+          />
+          <Html position={[1.98, tipY + 1.12, 0]} center distanceFactor={6}>
+            <div className="pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border border-amber-500/40 px-2.5 py-1 shadow-xl">
+              <div className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">
+                Booster Pump Load
+              </div>
+              <div className="font-mono text-[11px] font-bold text-slate-100">
+                {inputs.loadN.toLocaleString()} N ↓
+              </div>
+            </div>
+          </Html>
 
-      <Line
-        points={[
-          [1.95, tipY - plateThickness / 2, 0.55],
-          [2.25, tipY - 0.35, 0.75],
-        ]}
-        color={isCritical ? '#EF4444' : '#10B981'}
-        lineWidth={1.2}
-        transparent
-        opacity={0.75}
-      />
-      <Html position={[2.28, tipY - 0.38, 0.75]} center distanceFactor={6}>
-        <div
-          className={`pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border px-2.5 py-1 shadow-xl ${
-            isCritical ? 'border-red-500/50' : 'border-emerald-500/40'
-          }`}
-        >
-          <div className="text-[9px] font-semibold uppercase tracking-widest text-slate-400">
-            Tip Deflection (×20)
-          </div>
-          <div
-            className={`font-mono text-[11px] font-bold ${
-              isCritical ? 'text-red-300' : 'text-emerald-300'
-            }`}
-          >
-            δ = {results.deflectionMm.toFixed(2)} mm
-          </div>
-        </div>
-      </Html>
+          <Line
+            points={[
+              [1.95, tipY - plateThickness / 2, 0.55],
+              [2.25, tipY - 0.35, 0.75],
+            ]}
+            color={isCritical ? '#EF4444' : '#10B981'}
+            lineWidth={1.2}
+            transparent
+            opacity={0.75}
+          />
+          <Html position={[2.28, tipY - 0.38, 0.75]} center distanceFactor={6}>
+            <div
+              className={`pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border px-2.5 py-1 shadow-xl ${
+                isCritical ? 'border-red-500/50' : 'border-emerald-500/40'
+              }`}
+            >
+              <div className="text-[9px] font-semibold uppercase tracking-widest text-slate-400">
+                Tip Deflection (×20)
+              </div>
+              <div
+                className={`font-mono text-[11px] font-bold ${
+                  isCritical ? 'text-red-300' : 'text-emerald-300'
+                }`}
+              >
+                δ = {results.deflectionMm.toFixed(2)} mm
+              </div>
+            </div>
+          </Html>
 
-      <Line
-        points={[
-          [0.35, -0.45, 0.05],
-          [0.35, -0.95, 0.55],
-        ]}
-        color="#94a3b8"
-        lineWidth={1}
-        transparent
-        opacity={0.6}
-      />
-      <Html position={[0.35, -1.0, 0.58]} center distanceFactor={6}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border border-white/15 px-2.5 py-1 shadow-xl">
-          <div className="text-[9px] font-semibold uppercase tracking-widest text-slate-400">
-            {inputs.gussetEnabled ? 'Gusset Active' : 'Cantilever Span'}
-          </div>
-          <div className="font-mono text-[11px] font-bold text-slate-200">
-            L_eff = {results.effectiveLengthMm} mm · t = {inputs.thicknessMm} mm
-          </div>
-        </div>
-      </Html>
+          <Line
+            points={[
+              [0.35, -0.45, 0.05],
+              [0.35, -0.95, 0.55],
+            ]}
+            color="#94a3b8"
+            lineWidth={1}
+            transparent
+            opacity={0.6}
+          />
+          <Html position={[0.35, -1.0, 0.58]} center distanceFactor={6}>
+            <div className="pointer-events-none select-none whitespace-nowrap rounded-lg bg-slate-900/80 backdrop-blur-md border border-white/15 px-2.5 py-1 shadow-xl">
+              <div className="text-[9px] font-semibold uppercase tracking-widest text-slate-400">
+                {inputs.gussetEnabled ? 'Gusset Active' : 'Cantilever Span'}
+              </div>
+              <div className="font-mono text-[11px] font-bold text-slate-200">
+                L_eff = {results.effectiveLengthMm} mm · t = {inputs.thicknessMm} mm
+              </div>
+            </div>
+          </Html>
+        </>
+      )}
     </group>
   );
 };
@@ -387,6 +399,9 @@ const AssemblyMesh: React.FC<AssemblyMeshProps> = ({ inputs, results }) => {
 export const BracketScene: React.FC<BracketSceneProps> = ({ inputs, results }) => {
   const [preset, setPreset] = useState<CameraPreset>('iso');
   const [presetTrigger, setPresetTrigger] = useState<number>(0);
+  const [showGrid, setShowGrid] = useState<boolean>(true);
+  const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [wireframe, setWireframe] = useState<boolean>(false);
 
   const handleSelectPreset = (next: CameraPreset) => {
     setPreset(next);
@@ -433,13 +448,49 @@ export const BracketScene: React.FC<BracketSceneProps> = ({ inputs, results }) =
         </div>
       </div>
 
-      {/* Bottom Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-4 right-4 z-10 flex items-center justify-between text-[10px] font-mono text-slate-400">
+      {/* Bottom Legend & CAD Viewport Toggles */}
+      <div className="pointer-events-none absolute bottom-3 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-400">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-slate-950/65 backdrop-blur-md border border-white/10 p-1">
+          <button
+            type="button"
+            onClick={() => setShowGrid((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg uppercase tracking-wider transition-colors ${
+              showGrid
+                ? 'bg-white/10 text-slate-200 border border-white/15'
+                : 'text-slate-500 hover:text-slate-300 border border-transparent'
+            }`}
+          >
+            <Grid3x3 className="h-3 w-3" />
+            <span>Grid</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLabels((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg uppercase tracking-wider transition-colors ${
+              showLabels
+                ? 'bg-white/10 text-slate-200 border border-white/15'
+                : 'text-slate-500 hover:text-slate-300 border border-transparent'
+            }`}
+          >
+            <Tag className="h-3 w-3" />
+            <span>Labels</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setWireframe((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg uppercase tracking-wider transition-colors ${
+              wireframe
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                : 'text-slate-500 hover:text-slate-300 border border-transparent'
+            }`}
+          >
+            <Triangle className="h-3 w-3" />
+            <span>Mesh</span>
+          </button>
+        </div>
+
         <span className="px-2.5 py-1 rounded-lg bg-slate-950/55 backdrop-blur-md border border-white/10">
-          DRAG TO ORBIT · SCROLL TO ZOOM
-        </span>
-        <span className="px-2.5 py-1 rounded-lg bg-slate-950/55 backdrop-blur-md border border-white/10">
-          DEFLECTION VISUALIZATION: 20× EXAGGERATED
+          DEFLECTION: 20× · DRAG TO ORBIT
         </span>
       </div>
 
@@ -462,7 +513,27 @@ export const BracketScene: React.FC<BracketSceneProps> = ({ inputs, results }) =
 
           <Environment preset="city" />
 
-          <AssemblyMesh inputs={inputs} results={results} />
+          <AssemblyMesh
+            inputs={inputs}
+            results={results}
+            showLabels={showLabels}
+            wireframe={wireframe}
+          />
+
+          {showGrid && (
+            <Grid
+              position={[0.85, -1.06, 0]}
+              args={[10, 10]}
+              cellSize={0.5}
+              cellThickness={0.5}
+              cellColor="#1e293b"
+              sectionSize={2}
+              sectionThickness={1}
+              sectionColor="#334155"
+              fadeDistance={10}
+              fadeStrength={1.5}
+            />
+          )}
 
           <ContactShadows
             position={[0.85, -1.05, 0]}

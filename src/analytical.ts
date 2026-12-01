@@ -2,6 +2,48 @@ import { APP_CONFIG } from './config';
 
 export type SystemStatus = 'NOMINAL' | 'CRITICAL';
 
+export type MaterialId = 'a36_steel' | 'ss_316l' | 'al_6061';
+
+export interface MaterialSpec {
+  id: MaterialId;
+  name: string;
+  shortName: string;
+  youngsModulusMPa: number;
+  yieldStrengthMPa: number;
+  densityKgPerMm3: number;
+  densityKgPerM3: number;
+}
+
+export const MATERIALS: Record<MaterialId, MaterialSpec> = {
+  a36_steel: {
+    id: 'a36_steel',
+    name: 'ASTM A36 Structural Steel',
+    shortName: 'A36 Steel',
+    youngsModulusMPa: 200000,
+    yieldStrengthMPa: 250,
+    densityKgPerMm3: 7.85e-6,
+    densityKgPerM3: 7850,
+  },
+  ss_316l: {
+    id: 'ss_316l',
+    name: '316L Marine Stainless Steel',
+    shortName: '316L Stainless',
+    youngsModulusMPa: 193000,
+    yieldStrengthMPa: 290,
+    densityKgPerMm3: 8.0e-6,
+    densityKgPerM3: 8000,
+  },
+  al_6061: {
+    id: 'al_6061',
+    name: '6061-T6 Marine Aluminum',
+    shortName: '6061-T6 Alu',
+    youngsModulusMPa: 68900,
+    yieldStrengthMPa: 276,
+    densityKgPerMm3: 2.7e-6,
+    densityKgPerM3: 2700,
+  },
+};
+
 export interface StructuralInputs {
   /** Applied downward pump load P in Newtons (N) */
   loadN: number;
@@ -9,6 +51,8 @@ export interface StructuralInputs {
   thicknessMm: number;
   /** Whether the triangular stiffening gusset is active */
   gussetEnabled: boolean;
+  /** Selected bracket alloy */
+  materialId?: MaterialId;
 }
 
 export interface StructuralResults {
@@ -39,6 +83,8 @@ export interface StructuralResults {
   status: SystemStatus;
   /** Normalized system load / pressure ratio for telemetry gauge (0 to 1+) */
   stressUtilization: number;
+  /** Active material specification */
+  material: MaterialSpec;
 }
 
 /** Material & Geometric Constants (Structural Steel ASTM A36 / Grade 250) */
@@ -59,18 +105,19 @@ export const MATERIAL_CONSTANTS = {
  * theory combined with transverse shear and Von Mises yield criterion.
  */
 export function evaluateBracket(inputs: StructuralInputs): StructuralResults {
-  const { loadN, thicknessMm, gussetEnabled } = inputs;
+  const { loadN, thicknessMm, gussetEnabled, materialId = 'a36_steel' } = inputs;
+  const material = MATERIALS[materialId] ?? MATERIALS.a36_steel;
   const {
     widthMm: b,
     baseLengthMm,
     gussetLengthMm,
-    youngsModulusMPa: E,
-    yieldStrengthMPa: sy,
-    steelDensityKgPerMm3,
     verticalFlangeHeightMm,
     gussetLegMm,
     gussetThicknessMm,
   } = MATERIAL_CONSTANTS;
+  const E = material.youngsModulusMPa;
+  const sy = material.yieldStrengthMPa;
+  const densityKgPerMm3 = material.densityKgPerMm3;
 
   const L = gussetEnabled ? gussetLengthMm : baseLengthMm;
   const t = Math.max(thicknessMm, 1);
@@ -88,7 +135,7 @@ export function evaluateBracket(inputs: StructuralInputs): StructuralResults {
   const plateVolumeMm3 = b * baseLengthMm * t;
   const flangeVolumeMm3 = b * verticalFlangeHeightMm * t;
   const gussetVolumeMm3 = gussetEnabled ? 0.5 * gussetLegMm * gussetLegMm * gussetThicknessMm : 0;
-  const massKg = (plateVolumeMm3 + flangeVolumeMm3 + gussetVolumeMm3) * steelDensityKgPerMm3;
+  const massKg = (plateVolumeMm3 + flangeVolumeMm3 + gussetVolumeMm3) * densityKgPerMm3;
 
   const fosPass = FoS >= APP_CONFIG.designTargets.minFoS;
   const deflectionPass = delta <= APP_CONFIG.designTargets.maxDeflectionMm;
@@ -115,6 +162,7 @@ export function evaluateBracket(inputs: StructuralInputs): StructuralResults {
     deflectionPass,
     status,
     stressUtilization,
+    material,
   };
 }
 
